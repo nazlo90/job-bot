@@ -62,6 +62,7 @@ async function fetchSearchTerm(searchTerm: string): Promise<Job[]> {
       );
       const jobId = extract(card, /urn:li:jobPosting:(\d+)/);
       const location = extract(card, /class="[^"]*job-search-card__location[^"]*"[^>]*>([^<]+)</);
+      const salary = extract(card, /class="[^"]*job-search-card__salary-info[^"]*"[^>]*>([^<]+)</).replace(/\s+/g, " ");
 
       if (!title || !company || !jobId) continue;
 
@@ -72,7 +73,7 @@ async function fetchSearchTerm(searchTerm: string): Promise<Job[]> {
         company,
         // Search is already filtered to remote (f_WT=2); card location is just the company city
         location: location ? `Remote (${location})` : "Remote",
-        salary: "",
+        salary,
         description: "",
         source: "LinkedIn",
       });

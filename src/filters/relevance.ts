@@ -1,5 +1,6 @@
 import type { Job } from "../types";
 import { isLanguageOk } from "./language";
+import { parseMonthlyUsd } from "./salary";
 
 // Sources that are already geographically filtered — skip location check
 const TRUSTED_SOURCES = new Set(["DOU", "Djinni"]);
@@ -149,6 +150,23 @@ const LOCATION_ALLOW = [
   "україн",
 ];
 
+const MIN_MONTHLY_USD = 4000;
+
+// Location/title only: descriptions often say "offices in India" for non-India roles
+const INDIA_LOCATION =
+  /\b(india|bengaluru|bangalore|mumbai|delhi|new delhi|gurgaon|gurugram|noida|hyderabad|chennai|pune|kolkata|ahmedabad|jaipur|chandigarh|kochi|indore|coimbatore|mohali|lucknow|bhubaneswar|nagpur|thiruvananthapuram|vadodara|surat)\b/i;
+// Anywhere in the text: INR salaries or explicit India-only hiring
+const INDIA_TEXT = /₹|\binr\b|\blpa\b|\blakhs?\b|\b(based|located|residing) in india\b|\bindia only\b|\bonly (candidates )?from india\b/i;
+
+function isIndia(job: Job): boolean {
+  return INDIA_LOCATION.test(`${job.title} ${job.location}`) || INDIA_TEXT.test(job.description);
+}
+
+// null = salary unknown (keep the job)
+function monthlySalaryUsd(job: Job): number | null {
+  return parseMonthlyUsd(job.salary) ?? parseMonthlyUsd(job.description, true);
+}
+
 function normalize(text: string): string {
   return ` ${text.toLowerCase()} `;
 }
@@ -182,6 +200,15 @@ function keywordFilter(job: Job): FilterResult {
 
   if (hasAny(searchText, BLOCK_KEYWORDS)) {
     return { pass: false, reason: `blocked keyword in "${job.title}"` };
+  }
+
+  if (isIndia(job)) {
+    return { pass: false, reason: `India - location: "${job.location}"` };
+  }
+
+  const salary = monthlySalaryUsd(job);
+  if (salary !== null && salary < MIN_MONTHLY_USD) {
+    return { pass: false, reason: `salary ~$${Math.round(salary)}/mo < $${MIN_MONTHLY_USD} - "${job.title}"` };
   }
 
   if (!isLocationOk(job)) {
@@ -245,7 +272,7 @@ export async function isRelevant(job: Job, verbose = false): Promise<boolean> {
 
   const lang = await isLanguageOk(job);
   if (!lang.ok) {
-    if (verbose) console.log(`  SKIP — language (${lang.reason}): "${job.title}" @ ${job.company}`);
+    if (verbose) console.log(`  SKIP - language (${lang.reason}): "${job.title}" @ ${job.company}`);
     return false;
   }
 
