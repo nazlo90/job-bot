@@ -30,5 +30,7 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          QUIET_HOURS: ${{ vars.QUIET_HOURS }}
+          QUIET_TZ: ${{ vars.QUIET_TZ }}
           GROK_API_KEY: ${{ secrets.GROK_API_KEY }}
         run: bun run src/run-companies.ts

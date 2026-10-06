@@ -3,6 +3,32 @@ import type { Job } from "../types";
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
 const CHAT_ID = process.env.TELEGRAM_CHAT_ID!;
 
+// Quiet hours: messages are sent silently (no sound) in this range.
+// QUIET_HOURS="23-7" (start-end, local hours), "off" to disable. QUIET_TZ = IANA timezone.
+const QUIET_HOURS = process.env.QUIET_HOURS?.trim() || "23-7";
+const QUIET_TZ = process.env.QUIET_TZ?.trim() || "Europe/Kyiv";
+
+function isQuietHours(now = new Date()): boolean {
+  if (QUIET_HOURS.toLowerCase() === "off") return false;
+  const m = QUIET_HOURS.match(/^(\d{1,2})\s*-\s*(\d{1,2})$/);
+  if (!m) {
+    console.warn(`Invalid QUIET_HOURS "${QUIET_HOURS}", ignoring`);
+    return false;
+  }
+  const start = Number(m[1]);
+  const end = Number(m[2]);
+  let hour: number;
+  try {
+    hour = Number(
+      new Intl.DateTimeFormat("en-GB", { timeZone: QUIET_TZ, hour: "2-digit", hourCycle: "h23" }).format(now)
+    );
+  } catch {
+    console.warn(`Invalid QUIET_TZ "${QUIET_TZ}", ignoring`);
+    return false;
+  }
+  return start <= end ? hour >= start && hour < end : hour >= start || hour < end;
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
@@ -40,6 +66,7 @@ async function sendMessage(text: string): Promise<void> {
       text,
       parse_mode: "HTML",
       disable_web_page_preview: false,
+      disable_notification: isQuietHours(),
     }),
     signal: AbortSignal.timeout(10_000),
   });
