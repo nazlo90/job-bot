@@ -43,6 +43,13 @@ const ALLOW_KEYWORDS = [
   "svelte",
   "фронтенд",
   "фронт-енд",
+  // AI application roles (LLM apps, not ML research)
+  "ai engineer",
+  "applied ai",
+  "llm",
+  "agentic",
+  "generative ai",
+  "genai",
 ];
 
 const BLOCK_KEYWORDS = [
@@ -86,13 +93,15 @@ const BLOCK_KEYWORDS = [
   "sysadmin",
   "site reliability",
   "cloud engineer",
-  // Data / AI
+  // Data / ML research (AI application roles are allowed above)
   "data scientist",
   "data engineer",
   "data analyst",
   "machine learning",
+  "machine learning researcher",
   "ml engineer",
-  "ai engineer",
+  "research scientist",
+  "mlops",
   // Non-tech roles
   "designer",
   "motion designer",
@@ -150,6 +159,11 @@ const LOCATION_ALLOW = [
   "україн",
 ];
 
+// LinkedIn cards are all "Remote (<city/region>)", so "remote" alone says nothing:
+// require the region to be open to someone in Ukraine
+const LINKEDIN_LOCATION_OK =
+  /\b(ukrain\w*|lviv|europe\w*|eastern europe|emea|cet|worldwide|anywhere)\b|україн|львів/i;
+
 const MIN_MONTHLY_USD = 4000;
 
 // Location/title only: descriptions often say "offices in India" for non-India roles
@@ -180,21 +194,22 @@ function isWhitelisted(company: string): boolean {
   return WHITELISTED_COMPANIES.has(company.toLowerCase().trim());
 }
 
-function isLocationOk(job: Job): boolean {
+export function isLocationOk(job: Job): boolean {
   // DOU/Djinni are Ukrainian boards — location already scoped, skip check
   if (TRUSTED_SOURCES.has(job.source)) return true;
   // Whitelisted companies assumed remote
   if (isWhitelisted(job.company)) return true;
   const text = `${job.title} ${job.location} ${job.description.slice(0, 500)}`;
+  if (job.source === "LinkedIn") return LINKEDIN_LOCATION_OK.test(text);
   return hasAny(text, LOCATION_ALLOW);
 }
 
-type FilterResult =
+export type FilterResult =
   | { pass: true }
   | { pass: false; reason: string }
   | { pass: "ambiguous"; text: string };
 
-function keywordFilter(job: Job): FilterResult {
+export function keywordFilter(job: Job): FilterResult {
   // Only the start of the description: full texts mention "designers", "junior devs" etc. in passing
   const searchText = `${job.title} ${job.description.slice(0, 500)}`;
 
@@ -243,7 +258,7 @@ async function scoreWithGrok(text: string): Promise<number> {
           },
           {
             role: "user",
-            content: `Is this job relevant for a Senior Frontend Developer specializing in Angular/React/Vue/TypeScript who wants remote work?\n\n${text}`,
+            content: `Is this job relevant for a Senior Full-Stack / Angular / AI Engineer (LLM applications: TypeScript, Node.js, Python, LangChain, RAG), remote from Ukraine?\n\n${text}`,
           },
         ],
         max_tokens: 20,
